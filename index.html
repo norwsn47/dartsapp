@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#faf9f6">
+<title>Darts Tracker</title>
+<style>
+  :root {
+    --bg: #faf9f6;
+    --surface: #ffffff;
+    --line: #e7e4dd;
+    --text: #1c1b19;
+    --text-dim: #8c887e;
+    --accent: #2f5d50;
+    --accent-soft: rgba(47,93,80,0.08);
+    --bust: #b3261e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overscroll-behavior: none;
+  }
+  #app { max-width: 480px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+
+  header {
+    padding: 20px 20px 6px;
+    display: flex; align-items: baseline; justify-content: space-between;
+  }
+  header h1 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.2px; }
+  header .sub { color: var(--text-dim); font-size: 12px; margin-top: 2px; }
+  .link-btn {
+    background: none; border: none; color: var(--text-dim); font-size: 13px;
+    cursor: pointer; padding: 4px 0;
+  }
+  .link-btn:hover { color: var(--accent); }
+
+  .screen { flex: 1; display: flex; flex-direction: column; padding: 12px 20px 20px; gap: 20px; }
+  .hidden { display: none !important; }
+
+  /* --- Setup screen --- */
+  .section { display: flex; flex-direction: column; gap: 10px; }
+  .section h2 {
+    margin: 0; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600;
+  }
+  .choice-row { display: flex; gap: 8px; }
+  .choice-btn {
+    flex: 1; padding: 12px 0; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); font-size: 16px; font-weight: 600;
+    cursor: pointer;
+  }
+  .choice-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  }
+  .toggle-row label { font-size: 14px; }
+  .switch { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background: var(--line); border-radius: 24px; cursor: pointer; transition: 0.15s; }
+  .slider:before { content: ""; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: 0.15s; box-shadow: 0 1px 2px rgba(0,0,0,0.15); }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider:before { transform: translateX(18px); }
+
+  .player-list { display: flex; flex-direction: column; gap: 8px; }
+  .player-row { display: flex; gap: 6px; align-items: center; }
+  .player-row input {
+    flex: 1; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); font-size: 15px;
+  }
+  .player-row input:focus { outline: none; border-color: var(--accent); }
+  .player-row button {
+    background: none; border: none; color: var(--text-dim); font-size: 18px; padding: 6px 8px; cursor: pointer;
+  }
+  .add-player-btn {
+    padding: 11px; border-radius: 10px; border: 1px dashed var(--line);
+    background: transparent; color: var(--accent); font-size: 14px; cursor: pointer;
+  }
+
+  .primary-btn {
+    padding: 15px; border-radius: 12px; border: none; background: var(--accent);
+    color: #fff; font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  .primary-btn:disabled { opacity: 0.4; }
+  .secondary-btn {
+    padding: 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
+    color: var(--text); font-size: 14px; cursor: pointer;
+  }
+
+  /* --- Game screen --- */
+  .players-grid { display: flex; flex-direction: column; gap: 6px; }
+  .player-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .player-card.active { border-color: var(--accent); background: var(--accent-soft); }
+  .player-card .name { font-size: 14px; font-weight: 600; }
+  .player-card .stats { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .player-card .score { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .player-card.active .score { color: var(--accent); }
+
+  .turn-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: auto; }
+  .turn-panel .turn-label { font-size: 12px; color: var(--text-dim); text-align: center; margin-bottom: 4px; }
+  .turn-panel .turn-name { font-size: 16px; font-weight: 600; text-align: center; margin-bottom: 10px; }
+  .display {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    text-align: center; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 10px;
+    min-height: 44px; letter-spacing: 1px;
+  }
+  .quick-scores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px; }
+  .quick-scores button {
+    padding: 8px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--text); font-size: 12px; cursor: pointer;
+  }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .keypad button {
+    padding: 14px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer;
+  }
+  .keypad button:active { background: var(--line); }
+  .keypad .key-clear { color: var(--bust); }
+  .keypad .key-enter { background: var(--accent); color: #fff; border-color: var(--accent); font-size: 15px; }
+  .keypad .key-enter:disabled { opacity: 0.35; }
+
+  .game-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .game-actions button { flex: 1; padding: 10px; font-size: 13px; }
+
+  .history-toggle { text-align: center; font-size: 12px; color: var(--text-dim); margin-top: 8px; cursor: pointer; }
+  .history-list { max-height: 140px; overflow-y: auto; font-size: 13px; color: var(--text-dim); margin-top: 8px; display: flex; flex-direction: column-reverse; gap: 4px; }
+  .history-list .h-row { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding: 5px 2px 0; }
+  .history-list .h-row .bust-tag { color: var(--bust); font-weight: 700; }
+
+  /* --- Winner screen --- */
+  .winner-screen { align-items: center; justify-content: center; text-align: center; }
+  .winner-screen .trophy { font-size: 48px; }
+  .winner-screen h2 { font-size: 22px; margin: 8px 0 4px; font-weight: 700; }
+  .winner-screen .final-stats { width: 100%; margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
+  .stat-row { display: flex; justify-content: space-between; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+  .stat-row .label { color: var(--text-dim); }
+
+  /* --- Match history screen --- */
+  .match-list { display: flex; flex-direction: column; gap: 8px; }
+  .match-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; cursor: pointer;
+  }
+  .match-card .match-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .match-card .match-date { font-size: 11px; color: var(--text-dim); }
+  .match-card .match-mode { font-size: 11px; color: var(--text-dim); }
+  .match-card .match-winner { font-size: 15px; font-weight: 600; margin-top: 4px; }
+  .match-card .match-players { font-size: 12px; color: var(--text-dim); margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+  .match-card .match-players .mp-row { display: flex; justify-content: space-between; }
+  .match-card .match-players .mp-row.is-winner { color: var(--accent); font-weight: 600; }
+  .empty-note { text-align: center; color: var(--text-dim); font-size: 14px; padding: 40px 10px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1>Darts Tracker</h1>
+      <div class="sub" id="headerSub">501 / 301 Score Tracker</div>
+    </div>
+    <button class="link-btn" id="historyNavBtn">History</button>
+  </header>
+
+  <!-- SETUP SCREEN -->
+  <div id="setupScreen" class="screen">
+    <div class="section">
+      <h2>Game</h2>
+      <div class="choice-row">
+        <button class="choice-btn active" data-start="501">501</button>
+        <button class="choice-btn" data-start="301">301</button>
+      </div>
+      <div class="toggle-row">
+        <label for="doubleOutToggle">Double out required</label>
+        <div class="switch">
+          <input type="checkbox" id="doubleOutToggle" checked>
+          <span class="slider"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Players</h2>
+      <div class="player-list" id="playerList"></div>
+      <button class="add-player-btn" id="addPlayerBtn">+ Add player</button>
+    </div>
+
+    <button class="primary-btn" id="startGameBtn">Start Game</button>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="gameScreen" class="screen hidden">
+    <div class="players-grid" id="playersGrid"></div>
+
+    <div class="turn-panel">
+      <div class="turn-label">Current turn</div>
+      <div class="turn-name" id="turnName">—</div>
+      <div class="display" id="scoreDisplay">0</div>
+      <div class="quick-scores" id="quickScores"></div>
+      <div class="keypad">
+        <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+        <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
+        <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
+        <button class="key-clear" data-key="clear">C</button><button data-key="0">0</button><button class="key-enter" id="enterBtn" data-key="enter">Enter</button>
+      </div>
+      <div class="game-actions">
+        <button class="secondary-btn" id="undoBtn">↺ Undo last turn</button>
+        <button class="secondary-btn" id="restartBtn">New game</button>
+      </div>
+      <div class="history-toggle" id="historyToggle">Show turn history ▾</div>
+      <div class="history-list hidden" id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- WINNER SCREEN -->
+  <div id="winnerScreen" class="screen winner-screen hidden">
+    <div class="trophy">🏆</div>
+    <h2 id="winnerName">Winner!</h2>
+    <div class="sub" id="winnerSub"></div>
+    <div class="final-stats" id="finalStats"></div>
+    <button class="primary-btn" id="playAgainBtn" style="margin-top:24px; width:100%;">Play again (same players)</button>
+    <button class="secondary-btn" id="newSetupBtn" style="margin-top:10px; width:100%;">New setup</button>
+  </div>
+
+  <!-- MATCH HISTORY SCREEN -->
+  <div id="historyScreen" class="screen hidden">
+    <div class="section">
+      <div class="match-list" id="matchList"></div>
+    </div>
+    <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px;">
+      <button class="secondary-btn" id="clearHistoryBtn">Clear history</button>
+      <button class="secondary-btn" id="backFromHistoryBtn">Back</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "darts_tracker_state_v1";
+  var MATCHES_KEY = "darts_tracker_matches_v1";
+
+  var state = null; // active game state
+  var previousScreen = "setup"; // where History was opened from
+  var setupPlayers = ["Player 1", "Player 2"];
+  var setupStart = 501;
+  var setupDoubleOut = true;
+
+  var el = {
+    setupScreen: document.getElementById("setupScreen"),
+    gameScreen: document.getElementById("gameScreen"),
+    winnerScreen: document.getElementById("winnerScreen"),
+    historyScreen: document.getElementById("historyScreen"),
+    playerList: document.getElementById("playerList"),
+    addPlayerBtn: document.getElementById("addPlayerBtn"),
+    startGameBtn: document.getElementById("startGameBtn"),
+    doubleOutToggle: document.getElementById("doubleOutToggle"),
+    playersGrid: document.getElementById("playersGrid"),
+    turnName: document.getElementById("turnName"),
+    scoreDisplay: document.getElementById("scoreDisplay"),
+    quickScores: document.getElementById("quickScores"),
+    enterBtn: document.getElementById("enterBtn"),
+    undoBtn: document.getElementById("undoBtn"),
+    restartBtn: document.getElementById("restartBtn"),
+    historyToggle: document.getElementById("historyToggle"),
+    historyList: document.getElementById("historyList"),
+    winnerName: document.getElementById("winnerName"),
+    winnerSub: document.getElementById("winnerSub"),
+    finalStats: document.getElementById("finalStats"),
+    playAgainBtn: document.getElementById("playAgainBtn"),
+    newSetupBtn: document.getElementById("newSetupBtn"),
+    headerSub: document.getElementById("headerSub"),
+    historyNavBtn: document.getElementById("historyNavBtn"),
+    matchList: document.getElementById("matchList"),
+    clearHistoryBtn: document.getElementById("clearHistoryBtn"),
+    backFromHistoryBtn: document.getElementById("backFromHistoryBtn")
+  };
+
+  var QUICK_SCORES = [26, 41, 45, 60, 81, 85, 96, 100, 121, 140, 160, 180];
+  var currentInput = "";
+  var historyVisible = false;
+
+  // ---------- Setup screen ----------
+
+  function renderPlayerList() {
+    el.playerList.innerHTML = "";
+    setupPlayers.forEach(function (name, i) {
+      var row = document.createElement("div");
+      row.className = "player-row";
+
+      var input = document.createElement("input");
+      input.type = "text";
+      input.value = name;
+      input.placeholder = "Player " + (i + 1);
+      input.maxLength = 20;
+      input.addEventListener("input", function () {
+        setupPlayers[i] = input.value;
+      });
+      row.appendChild(input);
+
+      if (setupPlayers.length > 1) {
+        var removeBtn = document.createElement("button");
+        removeBtn.textContent = "✕";
+        removeBtn.addEventListener("click", function () {
+          setupPlayers.splice(i, 1);
+          renderPlayerList();
+        });
+        row.appendChild(removeBtn);
+      }
+
+      el.playerList.appendChild(row);
+    });
+  }
+
+  el.addPlayerBtn.addEventListener("click", function () {
+    if (setupPlayers.length >= 8) return;
+    setupPlayers.push("Player " + (setupPlayers.length + 1));
+    renderPlayerList();
+  });
+
+  document.querySelectorAll(".choice-btn[data-start]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".choice-btn[data-start]").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      setupStart = parseInt(btn.getAttribute("data-start"), 10);
+    });
+  });
+
+  el.doubleOutToggle.addEventListener("change", function () {
+    setupDoubleOut = el.doubleOutToggle.checked;
+  });
+
+  el.startGameBtn.addEventListener("click", function () {
+    var names = setupPlayers.map(function (n, i) {
+      var trimmed = (n || "").trim();
+      return trimmed || ("Player " + (i + 1));
+    });
+    startNewGame(names, setupStart, setupDoubleOut);
+  });
+
+  // ---------- Game logic ----------
+
+  function startNewGame(names, startScore, doubleOut) {
+    state = {
+      startScore: startScore,
+      doubleOut: doubleOut,
+      players: names.map(function (name) {
+        return { name: name, remaining: startScore, history: [], turns: 0 };
+      }),
+      currentPlayerIndex: 0,
+      winnerIndex: null
+    };
+    currentInput = "";
+    historyVisible = false;
+    el.historyList.classList.add("hidden");
+    el.historyToggle.textContent = "Show turn history ▾";
+    saveState();
+    showGameScreen();
+  }
+
+  function currentPlayer() {
+    return state.players[state.currentPlayerIndex];
+  }
+
+  function commitScore(rawScore) {
+    var player = currentPlayer();
+    var remainingAfter = player.remaining - rawScore;
+    var isBust = false;
+
+    if (remainingAfter < 0) isBust = true;
+    if (state.doubleOut && remainingAfter === 1) isBust = true;
+
+    var entry = { score: rawScore, bust: isBust, remainingAfter: isBust ? player.remaining : remainingAfter };
+
+    if (!isBust) {
+      player.remaining = remainingAfter;
+    }
+    player.turns += 1;
+    player.history.push(entry);
+
+    if (!isBust && player.remaining === 0) {
+      state.winnerIndex = state.currentPlayerIndex;
+      saveState();
+      recordMatch();
+      showWinnerScreen();
+      return;
+    }
+
+    // advance to next player
+    state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length;
+    currentInput = "";
+    saveState();
+    renderGameScreen();
+  }
+
+  function undoLastTurn() {
+    var n = state.players.length;
+    var prevIndex = (state.currentPlayerIndex - 1 + n) % n;
+    var player = state.players[prevIndex];
+    if (player.history.length === 0) return;
+    player.history.pop();
+    player.turns -= 1;
+    recomputeRemaining(player);
+    state.currentPlayerIndex = prevIndex;
+    state.winnerIndex = null;
+    currentInput = "";
+    saveState();
+    showGameScreen();
+  }
+
+  function recomputeRemaining(player) {
+    var remaining = state.startScore;
+    for (var i = 0; i < player.history.length; i++) {
+      var h = player.history[i];
+      if (!h.bust) remaining -= h.score;
+    }
+    player.remaining = remaining;
+  }
+
+  // ---------- Rendering: game screen ----------
+
+  function showGameScreen() {
+    el.setupScreen.classList.add("hidden");
+    el.winnerScreen.classList.add("hidden");
+    el.historyScreen.classList.add("hidden");
+    el.gameScreen.classList.remove("hidden");
+    el.headerSub.textContent = state.startScore + " · " + (state.doubleOut ? "Double out" : "Straight out");
+    renderGameScreen();
+  }
+
+  function threeDartAvg(player) {
+    if (player.turns === 0) return "0.0";
+    var scored = state.startScore - player.remaining;
+    var darts = player.turns * 3;
+    return ((scored / darts) * 3).toFixed(1);
+  }
+
+  function renderGameScreen() {
+    el.playersGrid.innerHTML = "";
+    state.players.forEach(function (p, i) {
+      var card = document.createElement("div");
+      card.className = "player-card" + (i === state.currentPlayerIndex ? " active" : "");
+      card.innerHTML =
+        '<div>' +
+          '<div class="name">' + escapeHtml(p.name) + '</div>' +
+          '<div class="stats">Avg ' + threeDartAvg(p) + ' · ' + p.turns + ' turns</div>' +
+        '</div>' +
+        '<div class="score">' + p.remaining + '</div>';
+      el.playersGrid.appendChild(card);
+    });
+
+    el.turnName.textContent = currentPlayer().name + "'s turn";
+    el.scoreDisplay.textContent = currentInput === "" ? "0" : currentInput;
+
+    renderQuickScores();
+    renderHistory();
+    updateEnterState();
+  }
+
+  function renderQuickScores() {
+    el.quickScores.innerHTML = "";
+    QUICK_SCORES.forEach(function (val) {
+      var btn = document.createElement("button");
+      btn.textContent = val;
+      btn.addEventListener("click", function () {
+        currentInput = String(val);
+        el.scoreDisplay.textContent = currentInput;
+        updateEnterState();
+      });
+      el.quickScores.appendChild(btn);
+    });
+  }
+
+  function renderHistory() {
+    if (!historyVisible) return;
+    el.historyList.innerHTML = "";
+    state.players.forEach(function (p) {
+      p.history.forEach(function (h, idx) {
+        var row = document.createElement("div");
+        row.className = "h-row";
+        row.innerHTML =
+          '<span>' + escapeHtml(p.name) + ' — turn ' + (idx + 1) + '</span>' +
+          '<span>' + (h.bust ? '<span class="bust-tag">BUST</span> (' + h.score + ')' : h.score) + '</span>';
+        el.historyList.appendChild(row);
+      });
+    });
+    if (el.historyList.children.length === 0) {
+      el.historyList.innerHTML = '<div style="text-align:center;padding:8px;">No turns yet</div>';
+    }
+  }
+
+  function updateEnterState() {
+    var val = parseInt(currentInput, 10);
+    var valid = currentInput !== "" && !isNaN(val) && val >= 0 && val <= 180;
+    el.enterBtn.disabled = !valid;
+  }
+
+  function escapeHtml(str) {
+    var d = document.createElement("div");
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  // ---------- Keypad ----------
+
+  document.querySelectorAll(".keypad button[data-key]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var key = btn.getAttribute("data-key");
+      if (key === "clear") {
+        currentInput = "";
+      } else if (key === "enter") {
+        var val = parseInt(currentInput, 10);
+        if (isNaN(val) || val < 0 || val > 180) return;
+        commitScore(val);
+        return;
+      } else {
+        if (currentInput.length >= 3) return;
+        var next = currentInput + key;
+        if (parseInt(next, 10) > 180) return;
+        currentInput = next;
+      }
+      el.scoreDisplay.textContent = currentInput === "" ? "0" : currentInput;
+      updateEnterState();
+    });
+  });
+
+  el.undoBtn.addEventListener("click", function () {
+    if (window.confirm("Undo the last completed turn?")) undoLastTurn();
+  });
+
+  el.restartBtn.addEventListener("click", function () {
+    if (window.confirm("Start a new game? Current progress will be lost.")) {
+      clearState();
+      showSetupScreen();
+    }
+  });
+
+  el.historyToggle.addEventListener("click", function () {
+    historyVisible = !historyVisible;
+    el.historyList.classList.toggle("hidden", !historyVisible);
+    el.historyToggle.textContent = historyVisible ? "Hide turn history ▴" : "Show turn history ▾";
+    if (historyVisible) renderHistory();
+  });
+
+  // ---------- Winner screen ----------
+
+  function showWinnerScreen() {
+    el.gameScreen.classList.add("hidden");
+    el.historyScreen.classList.add("hidden");
+    el.winnerScreen.classList.remove("hidden");
+    var winner = state.players[state.winnerIndex];
+    el.winnerName.textContent = winner.name + " wins!";
+    el.winnerSub.textContent = state.startScore + " · " + (state.doubleOut ? "Double out" : "Straight out");
+
+    el.finalStats.innerHTML = "";
+    state.players.forEach(function (p, i) {
+      var row = document.createElement("div");
+      row.className = "stat-row";
+      var tag = i === state.winnerIndex ? " 🏆" : "";
+      row.innerHTML =
+        '<span class="label">' + escapeHtml(p.name) + tag + '</span>' +
+        '<span>Avg ' + threeDartAvg(p) + ' · ' + p.turns + ' turns</span>';
+      el.finalStats.appendChild(row);
+    });
+  }
+
+  el.playAgainBtn.addEventListener("click", function () {
+    var names = state.players.map(function (p) { return p.name; });
+    startNewGame(names, state.startScore, state.doubleOut);
+  });
+
+  el.newSetupBtn.addEventListener("click", function () {
+    clearState();
+    showSetupScreen();
+  });
+
+  // ---------- Setup screen show ----------
+
+  function showSetupScreen() {
+    state = null;
+    el.gameScreen.classList.add("hidden");
+    el.winnerScreen.classList.add("hidden");
+    el.historyScreen.classList.add("hidden");
+    el.setupScreen.classList.remove("hidden");
+    el.headerSub.textContent = "501 / 301 Score Tracker";
+    renderPlayerList();
+  }
+
+  // ---------- Match history ----------
+
+  function recordMatch() {
+    var winner = state.players[state.winnerIndex];
+    var match = {
+      date: nowIso(),
+      startScore: state.startScore,
+      doubleOut: state.doubleOut,
+      winnerName: winner.name,
+      players: state.players.map(function (p) {
+        return { name: p.name, turns: p.turns, avg: threeDartAvg(p) };
+      })
+    };
+    var matches = loadMatches();
+    matches.unshift(match);
+    if (matches.length > 50) matches = matches.slice(0, 50);
+    saveMatches(matches);
+  }
+
+  function nowIso() {
+    // Date.now()/new Date() with no args are unavailable in some sandboxed
+    // contexts; new Date().toISOString() default ctor works fine in browsers.
+    return new Date().toISOString();
+  }
+
+  function formatDate(iso) {
+    try {
+      var d = new Date(iso);
+      return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) +
+        " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    } catch (e) {
+      return iso;
+    }
+  }
+
+  function showHistoryScreen(fromScreenName) {
+    previousScreen = fromScreenName;
+    el.setupScreen.classList.add("hidden");
+    el.gameScreen.classList.add("hidden");
+    el.winnerScreen.classList.add("hidden");
+    el.historyScreen.classList.remove("hidden");
+    el.headerSub.textContent = "Match history";
+    renderMatchList();
+  }
+
+  function renderMatchList() {
+    var matches = loadMatches();
+    el.matchList.innerHTML = "";
+    if (matches.length === 0) {
+      el.matchList.innerHTML = '<div class="empty-note">No completed games yet.<br>Finish a game to see it here.</div>';
+      return;
+    }
+    matches.forEach(function (m) {
+      var card = document.createElement("div");
+      card.className = "match-card";
+      var playersHtml = m.players.map(function (p) {
+        var isWinner = p.name === m.winnerName;
+        return '<div class="mp-row' + (isWinner ? ' is-winner' : '') + '">' +
+          '<span>' + escapeHtml(p.name) + '</span>' +
+          '<span>Avg ' + p.avg + ' · ' + p.turns + ' turns</span>' +
+          '</div>';
+      }).join("");
+      card.innerHTML =
+        '<div class="match-top">' +
+          '<span class="match-mode">' + m.startScore + ' · ' + (m.doubleOut ? 'Double out' : 'Straight out') + '</span>' +
+          '<span class="match-date">' + formatDate(m.date) + '</span>' +
+        '</div>' +
+        '<div class="match-winner">🏆 ' + escapeHtml(m.winnerName) + '</div>' +
+        '<div class="match-players">' + playersHtml + '</div>';
+      el.matchList.appendChild(card);
+    });
+  }
+
+  el.historyNavBtn.addEventListener("click", function () {
+    var from = !el.gameScreen.classList.contains("hidden") ? "game" :
+      (!el.winnerScreen.classList.contains("hidden") ? "winner" : "setup");
+    showHistoryScreen(from);
+  });
+
+  el.backFromHistoryBtn.addEventListener("click", function () {
+    if (previousScreen === "game" && state) {
+      showGameScreen();
+    } else if (previousScreen === "winner" && state) {
+      showWinnerScreen();
+    } else {
+      showSetupScreen();
+    }
+  });
+
+  el.clearHistoryBtn.addEventListener("click", function () {
+    if (window.confirm("Clear all match history? This can't be undone.")) {
+      saveMatches([]);
+      renderMatchList();
+    }
+  });
+
+  function loadMatches() {
+    try {
+      var raw = localStorage.getItem(MATCHES_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveMatches(matches) {
+    try {
+      localStorage.setItem(MATCHES_KEY, JSON.stringify(matches));
+    } catch (e) { /* ignore storage errors */ }
+  }
+
+  // ---------- Persistence (active game) ----------
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) { /* ignore storage errors */ }
+  }
+
+  function clearState() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) { /* ignore */ }
+  }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // ---------- Init ----------
+
+  function init() {
+    var saved = loadState();
+    if (saved && saved.players && saved.players.length) {
+      state = saved;
+      if (state.winnerIndex !== null && state.winnerIndex !== undefined) {
+        el.setupScreen.classList.add("hidden");
+        showWinnerScreen();
+      } else {
+        el.setupScreen.classList.add("hidden");
+        showGameScreen();
+      }
+    } else {
+      renderPlayerList();
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

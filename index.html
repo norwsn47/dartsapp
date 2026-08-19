@@ -49,7 +49,7 @@
   .choice-row { display: flex; gap: 8px; }
   .choice-btn {
     flex: 1; padding: 12px 0; border-radius: 10px; border: 1px solid var(--line);
-    background: var(--surface); color: var(--text); font-size: 16px; font-weight: 600;
+    background: var(--surface); color: var(--text); font-size: 15px; font-weight: 600;
     cursor: pointer;
   }
   .choice-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
@@ -106,7 +106,8 @@
 
   .turn-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: auto; }
   .turn-panel .turn-label { font-size: 12px; color: var(--text-dim); text-align: center; margin-bottom: 4px; }
-  .turn-panel .turn-name { font-size: 16px; font-weight: 600; text-align: center; margin-bottom: 10px; }
+  .turn-panel .turn-name { font-size: 16px; font-weight: 600; text-align: center; margin-bottom: 8px; }
+  .checkout-hint { text-align: center; font-size: 12px; color: var(--accent); font-weight: 700; margin-bottom: 8px; letter-spacing: 0.3px; }
   .display {
     background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
     text-align: center; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 10px;
@@ -157,6 +158,29 @@
   .match-card .match-players .mp-row { display: flex; justify-content: space-between; }
   .match-card .match-players .mp-row.is-winner { color: var(--accent); font-weight: 600; }
   .empty-note { text-align: center; color: var(--text-dim); font-size: 14px; padding: 40px 10px; }
+
+  /* --- Overlays: confetti, 180 popup, leg toast --- */
+  #confettiCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999; }
+  .popup-180 { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 10000; }
+  .popup-180-text {
+    font-size: 64px; font-weight: 900; color: #fff; background: var(--accent);
+    padding: 18px 36px; border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+    animation: pop180 1.5s ease forwards;
+  }
+  @keyframes pop180 {
+    0% { transform: scale(0.3); opacity: 0; }
+    15% { transform: scale(1.15); opacity: 1; }
+    25% { transform: scale(1); opacity: 1; }
+    80% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(1.05); opacity: 0; }
+  }
+  .leg-toast {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: #fff; padding: 10px 18px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; z-index: 10001; opacity: 0; transition: opacity 0.3s;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2); max-width: 90%; text-align: center;
+  }
+  .leg-toast.show { opacity: 1; }
 </style>
 </head>
 <body>
@@ -187,6 +211,15 @@
     </div>
 
     <div class="section">
+      <h2>Match length</h2>
+      <div class="choice-row">
+        <button class="choice-btn active" data-match="1">1 Leg</button>
+        <button class="choice-btn" data-match="3">Best of 3</button>
+        <button class="choice-btn" data-match="5">Best of 5</button>
+      </div>
+    </div>
+
+    <div class="section">
       <h2>Players</h2>
       <div class="player-list" id="playerList"></div>
       <button class="add-player-btn" id="addPlayerBtn">+ Add player</button>
@@ -202,6 +235,7 @@
     <div class="turn-panel">
       <div class="turn-label">Current turn</div>
       <div class="turn-name" id="turnName">—</div>
+      <div class="checkout-hint hidden" id="checkoutHint"></div>
       <div class="display" id="scoreDisplay">0</div>
       <div class="quick-scores" id="quickScores"></div>
       <div class="keypad">
@@ -241,11 +275,15 @@
   </div>
 </div>
 
+<canvas id="confettiCanvas"></canvas>
+<div class="popup-180 hidden" id="popup180"><div class="popup-180-text">180!</div></div>
+<div class="leg-toast hidden" id="legToast"></div>
+
 <script>
 (function () {
   "use strict";
 
-  var STORAGE_KEY = "darts_tracker_state_v1";
+  var STORAGE_KEY = "darts_tracker_state_v2";
   var MATCHES_KEY = "darts_tracker_matches_v1";
 
   var state = null; // active game state
@@ -253,6 +291,7 @@
   var setupPlayers = ["Player 1", "Player 2"];
   var setupStart = 501;
   var setupDoubleOut = true;
+  var setupMatchLength = 1;
 
   var el = {
     setupScreen: document.getElementById("setupScreen"),
@@ -265,6 +304,7 @@
     doubleOutToggle: document.getElementById("doubleOutToggle"),
     playersGrid: document.getElementById("playersGrid"),
     turnName: document.getElementById("turnName"),
+    checkoutHint: document.getElementById("checkoutHint"),
     scoreDisplay: document.getElementById("scoreDisplay"),
     quickScores: document.getElementById("quickScores"),
     enterBtn: document.getElementById("enterBtn"),
@@ -281,12 +321,169 @@
     historyNavBtn: document.getElementById("historyNavBtn"),
     matchList: document.getElementById("matchList"),
     clearHistoryBtn: document.getElementById("clearHistoryBtn"),
-    backFromHistoryBtn: document.getElementById("backFromHistoryBtn")
+    backFromHistoryBtn: document.getElementById("backFromHistoryBtn"),
+    confettiCanvas: document.getElementById("confettiCanvas"),
+    popup180: document.getElementById("popup180"),
+    legToast: document.getElementById("legToast")
   };
 
   var QUICK_SCORES = [26, 41, 45, 60, 81, 85, 96, 100, 121, 140, 160, 180];
   var currentInput = "";
   var historyVisible = false;
+
+  // ---------- Checkout suggestion engine ----------
+  // Builds every dartboard segment, then does a small brute-force search
+  // (max 3 darts) for a route that ends exactly on a double or bullseye.
+
+  var ALL_SEGMENTS = (function () {
+    var segs = [];
+    for (var n = 20; n >= 1; n--) segs.push({ label: "T" + n, value: n * 3 });
+    segs.push({ label: "Bull", value: 50 });
+    for (n = 20; n >= 1; n--) segs.push({ label: "D" + n, value: n * 2 });
+    segs.push({ label: "25", value: 25 });
+    for (n = 20; n >= 1; n--) segs.push({ label: String(n), value: n });
+    segs.sort(function (a, b) { return b.value - a.value; });
+    return segs;
+  })();
+
+  var FINISH_SEGMENTS = (function () {
+    var segs = [];
+    for (var n = 20; n >= 1; n--) segs.push({ label: "D" + n, value: n * 2 });
+    segs.push({ label: "Bull", value: 50 });
+    segs.sort(function (a, b) { return b.value - a.value; });
+    return segs;
+  })();
+
+  function findCheckout(remaining, darts) {
+    if (darts === 1) {
+      for (var i = 0; i < FINISH_SEGMENTS.length; i++) {
+        if (FINISH_SEGMENTS[i].value === remaining) return [FINISH_SEGMENTS[i].label];
+      }
+      return null;
+    }
+    for (var j = 0; j < ALL_SEGMENTS.length; j++) {
+      var seg = ALL_SEGMENTS[j];
+      var rest = remaining - seg.value;
+      if (rest < 0) continue;
+      var tail = findCheckout(rest, darts - 1);
+      if (tail) return [seg.label].concat(tail);
+    }
+    return null;
+  }
+
+  function suggestCheckout(remaining) {
+    if (remaining < 2 || remaining > 170) return null;
+    for (var d = 1; d <= 3; d++) {
+      var result = findCheckout(remaining, d);
+      if (result) return result;
+    }
+    return null;
+  }
+
+  // ---------- Confetti ----------
+
+  var confettiCtx = null;
+  var confettiParticles = [];
+  var confettiEndAt = 0;
+  var confettiRunning = false;
+  var CONFETTI_COLORS = ["#2f5d50", "#e0a458", "#b3261e", "#3a7ca5", "#8c887e", "#1c1b19"];
+
+  function resizeConfettiCanvas() {
+    el.confettiCanvas.width = window.innerWidth;
+    el.confettiCanvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeConfettiCanvas);
+  resizeConfettiCanvas();
+
+  function burstConfetti(durationMs, count) {
+    resizeConfettiCanvas();
+    if (!confettiCtx) confettiCtx = el.confettiCanvas.getContext("2d");
+    var w = el.confettiCanvas.width;
+    var n = count || 120;
+    for (var i = 0; i < n; i++) {
+      confettiParticles.push({
+        x: Math.random() * w,
+        y: -20 - Math.random() * 100,
+        vx: (Math.random() - 0.5) * 4,
+        vy: 2 + Math.random() * 3,
+        size: 5 + Math.random() * 5,
+        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        rotation: Math.random() * 360,
+        vr: (Math.random() - 0.5) * 10
+      });
+    }
+    confettiEndAt = Math.max(confettiEndAt, Date.now() + (durationMs || 2000));
+    if (!confettiRunning) {
+      confettiRunning = true;
+      requestAnimationFrame(confettiTick);
+    }
+  }
+
+  function confettiTick() {
+    var c = el.confettiCanvas;
+    var ctx = confettiCtx;
+    ctx.clearRect(0, 0, c.width, c.height);
+    var now = Date.now();
+    var stillFalling = false;
+    for (var i = confettiParticles.length - 1; i >= 0; i--) {
+      var p = confettiParticles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.05;
+      p.rotation += p.vr;
+      if (p.y > c.height + 30) {
+        confettiParticles.splice(i, 1);
+        continue;
+      }
+      stillFalling = true;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.rotation * Math.PI) / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+      ctx.restore();
+    }
+    if (now < confettiEndAt || stillFalling) {
+      requestAnimationFrame(confettiTick);
+    } else {
+      confettiRunning = false;
+      confettiParticles = [];
+      ctx.clearRect(0, 0, c.width, c.height);
+    }
+  }
+
+  // ---------- 180 popup + leg toast ----------
+
+  var popup180Timer = null;
+  function show180Popup() {
+    var textEl = el.popup180.querySelector(".popup-180-text");
+    el.popup180.classList.remove("hidden");
+    textEl.style.animation = "none";
+    void textEl.offsetWidth; // force reflow to restart the animation
+    textEl.style.animation = "";
+    burstConfetti(1500, 90);
+    if (popup180Timer) window.clearTimeout(popup180Timer);
+    popup180Timer = window.setTimeout(function () {
+      el.popup180.classList.add("hidden");
+    }, 1500);
+  }
+
+  var legToastTimer = null;
+  var legToastHideTimer = null;
+  function showLegToast(message) {
+    el.legToast.textContent = message;
+    el.legToast.classList.remove("hidden");
+    void el.legToast.offsetWidth;
+    el.legToast.classList.add("show");
+    if (legToastTimer) window.clearTimeout(legToastTimer);
+    if (legToastHideTimer) window.clearTimeout(legToastHideTimer);
+    legToastTimer = window.setTimeout(function () {
+      el.legToast.classList.remove("show");
+      legToastHideTimer = window.setTimeout(function () {
+        el.legToast.classList.add("hidden");
+      }, 300);
+    }, 2200);
+  }
 
   // ---------- Setup screen ----------
 
@@ -334,6 +531,14 @@
     });
   });
 
+  document.querySelectorAll(".choice-btn[data-match]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".choice-btn[data-match]").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      setupMatchLength = parseInt(btn.getAttribute("data-match"), 10);
+    });
+  });
+
   el.doubleOutToggle.addEventListener("change", function () {
     setupDoubleOut = el.doubleOutToggle.checked;
   });
@@ -343,20 +548,33 @@
       var trimmed = (n || "").trim();
       return trimmed || ("Player " + (i + 1));
     });
-    startNewGame(names, setupStart, setupDoubleOut);
+    startNewGame(names, setupStart, setupDoubleOut, setupMatchLength);
   });
 
   // ---------- Game logic ----------
 
-  function startNewGame(names, startScore, doubleOut) {
+  function startNewGame(names, startScore, doubleOut, matchLength) {
     state = {
       startScore: startScore,
       doubleOut: doubleOut,
-      players: names.map(function (name) {
-        return { name: name, remaining: startScore, history: [], turns: 0 };
-      }),
+      matchLength: matchLength,
+      legsToWin: Math.ceil(matchLength / 2),
+      legNumber: 1,
+      startingPlayerIndex: 0,
       currentPlayerIndex: 0,
-      winnerIndex: null
+      matchWinnerIndex: null,
+      players: names.map(function (name) {
+        return {
+          name: name,
+          remaining: startScore,
+          legsWon: 0,
+          turnsThisLeg: 0,
+          history: [],
+          totalScored: 0,
+          totalTurns: 0,
+          count180: 0
+        };
+      })
     };
     currentInput = "";
     historyVisible = false;
@@ -368,6 +586,17 @@
 
   function currentPlayer() {
     return state.players[state.currentPlayerIndex];
+  }
+
+  function startNextLeg() {
+    state.legNumber += 1;
+    state.startingPlayerIndex = (state.startingPlayerIndex + 1) % state.players.length;
+    state.currentPlayerIndex = state.startingPlayerIndex;
+    state.players.forEach(function (p) {
+      p.remaining = state.startScore;
+      p.turnsThisLeg = 0;
+      p.history = [];
+    });
   }
 
   function commitScore(rawScore) {
@@ -382,15 +611,36 @@
 
     if (!isBust) {
       player.remaining = remainingAfter;
+      player.totalScored += rawScore;
+      if (rawScore === 180) player.count180 += 1;
     }
-    player.turns += 1;
+    player.turnsThisLeg += 1;
+    player.totalTurns += 1;
     player.history.push(entry);
 
-    if (!isBust && player.remaining === 0) {
-      state.winnerIndex = state.currentPlayerIndex;
+    var hit180 = !isBust && rawScore === 180;
+    var legWon = !isBust && player.remaining === 0;
+
+    if (legWon) {
+      player.legsWon += 1;
+      currentInput = "";
+
+      if (player.legsWon >= state.legsToWin) {
+        state.matchWinnerIndex = state.players.indexOf(player);
+        saveState();
+        recordMatch();
+        showWinnerScreen(true);
+        if (hit180) show180Popup();
+        return;
+      }
+
+      var legJustWonNumber = state.legNumber;
+      var legScoreParts = state.players.map(function (pl) { return pl.legsWon; }).join("-");
+      startNextLeg();
       saveState();
-      recordMatch();
-      showWinnerScreen();
+      showGameScreen();
+      showLegToast(player.name + " wins leg " + legJustWonNumber + "! (" + legScoreParts + ")");
+      if (hit180) show180Popup();
       return;
     }
 
@@ -399,6 +649,7 @@
     currentInput = "";
     saveState();
     renderGameScreen();
+    if (hit180) show180Popup();
   }
 
   function undoLastTurn() {
@@ -406,11 +657,15 @@
     var prevIndex = (state.currentPlayerIndex - 1 + n) % n;
     var player = state.players[prevIndex];
     if (player.history.length === 0) return;
-    player.history.pop();
-    player.turns -= 1;
+    var entry = player.history.pop();
+    player.turnsThisLeg -= 1;
+    player.totalTurns -= 1;
+    if (!entry.bust) {
+      player.totalScored -= entry.score;
+      if (entry.score === 180 && player.count180 > 0) player.count180 -= 1;
+    }
     recomputeRemaining(player);
     state.currentPlayerIndex = prevIndex;
-    state.winnerIndex = null;
     currentInput = "";
     saveState();
     showGameScreen();
@@ -432,15 +687,14 @@
     el.winnerScreen.classList.add("hidden");
     el.historyScreen.classList.add("hidden");
     el.gameScreen.classList.remove("hidden");
-    el.headerSub.textContent = state.startScore + " · " + (state.doubleOut ? "Double out" : "Straight out");
+    el.headerSub.textContent = state.startScore + " · " + (state.doubleOut ? "Double out" : "Straight out") +
+      (state.matchLength > 1 ? " · Leg " + state.legNumber + " of " + state.matchLength : "");
     renderGameScreen();
   }
 
   function threeDartAvg(player) {
-    if (player.turns === 0) return "0.0";
-    var scored = state.startScore - player.remaining;
-    var darts = player.turns * 3;
-    return ((scored / darts) * 3).toFixed(1);
+    if (player.totalTurns === 0) return "0.0";
+    return (player.totalScored / player.totalTurns).toFixed(1);
   }
 
   function renderGameScreen() {
@@ -448,10 +702,12 @@
     state.players.forEach(function (p, i) {
       var card = document.createElement("div");
       card.className = "player-card" + (i === state.currentPlayerIndex ? " active" : "");
+      var legsText = state.matchLength > 1 ? p.legsWon + " legs · " : "";
+      var t180 = p.count180 ? " · " + p.count180 + "×180" : "";
       card.innerHTML =
         '<div>' +
           '<div class="name">' + escapeHtml(p.name) + '</div>' +
-          '<div class="stats">Avg ' + threeDartAvg(p) + ' · ' + p.turns + ' turns</div>' +
+          '<div class="stats">' + legsText + 'Avg ' + threeDartAvg(p) + t180 + '</div>' +
         '</div>' +
         '<div class="score">' + p.remaining + '</div>';
       el.playersGrid.appendChild(card);
@@ -459,6 +715,14 @@
 
     el.turnName.textContent = currentPlayer().name + "'s turn";
     el.scoreDisplay.textContent = currentInput === "" ? "0" : currentInput;
+
+    var suggestion = suggestCheckout(currentPlayer().remaining);
+    if (suggestion) {
+      el.checkoutHint.textContent = "Checkout: " + suggestion.join("  ");
+      el.checkoutHint.classList.remove("hidden");
+    } else {
+      el.checkoutHint.classList.add("hidden");
+    }
 
     renderQuickScores();
     renderHistory();
@@ -493,7 +757,7 @@
       });
     });
     if (el.historyList.children.length === 0) {
-      el.historyList.innerHTML = '<div style="text-align:center;padding:8px;">No turns yet</div>';
+      el.historyList.innerHTML = '<div style="text-align:center;padding:8px;">No turns yet this leg</div>';
     }
   }
 
@@ -552,29 +816,36 @@
 
   // ---------- Winner screen ----------
 
-  function showWinnerScreen() {
+  function showWinnerScreen(triggerConfetti) {
     el.gameScreen.classList.add("hidden");
     el.historyScreen.classList.add("hidden");
     el.winnerScreen.classList.remove("hidden");
-    var winner = state.players[state.winnerIndex];
-    el.winnerName.textContent = winner.name + " wins!";
-    el.winnerSub.textContent = state.startScore + " · " + (state.doubleOut ? "Double out" : "Straight out");
+    var winner = state.players[state.matchWinnerIndex];
+    el.winnerName.textContent = winner.name + (state.matchLength > 1 ? " wins the match!" : " wins!");
+
+    var legsLine = state.matchLength > 1 ? " · " + state.players.map(function (p) { return p.legsWon; }).join("-") + " legs" : "";
+    el.winnerSub.textContent = state.startScore + " · " + (state.doubleOut ? "Double out" : "Straight out") +
+      (state.matchLength > 1 ? " · Best of " + state.matchLength + legsLine : "");
 
     el.finalStats.innerHTML = "";
     state.players.forEach(function (p, i) {
       var row = document.createElement("div");
       row.className = "stat-row";
-      var tag = i === state.winnerIndex ? " 🏆" : "";
+      var tag = i === state.matchWinnerIndex ? " 🏆" : "";
+      var legsText = state.matchLength > 1 ? p.legsWon + " legs · " : "";
+      var t180 = p.count180 ? " · " + p.count180 + "×180" : "";
       row.innerHTML =
         '<span class="label">' + escapeHtml(p.name) + tag + '</span>' +
-        '<span>Avg ' + threeDartAvg(p) + ' · ' + p.turns + ' turns</span>';
+        '<span>' + legsText + 'Avg ' + threeDartAvg(p) + t180 + '</span>';
       el.finalStats.appendChild(row);
     });
+
+    if (triggerConfetti) burstConfetti(3000, 160);
   }
 
   el.playAgainBtn.addEventListener("click", function () {
     var names = state.players.map(function (p) { return p.name; });
-    startNewGame(names, state.startScore, state.doubleOut);
+    startNewGame(names, state.startScore, state.doubleOut, state.matchLength);
   });
 
   el.newSetupBtn.addEventListener("click", function () {
@@ -597,14 +868,15 @@
   // ---------- Match history ----------
 
   function recordMatch() {
-    var winner = state.players[state.winnerIndex];
+    var winner = state.players[state.matchWinnerIndex];
     var match = {
       date: nowIso(),
       startScore: state.startScore,
       doubleOut: state.doubleOut,
+      matchLength: state.matchLength,
       winnerName: winner.name,
       players: state.players.map(function (p) {
-        return { name: p.name, turns: p.turns, avg: threeDartAvg(p) };
+        return { name: p.name, legsWon: p.legsWon, turns: p.totalTurns, avg: threeDartAvg(p), count180: p.count180 };
       })
     };
     var matches = loadMatches();
@@ -614,8 +886,6 @@
   }
 
   function nowIso() {
-    // Date.now()/new Date() with no args are unavailable in some sandboxed
-    // contexts; new Date().toISOString() default ctor works fine in browsers.
     return new Date().toISOString();
   }
 
@@ -651,14 +921,17 @@
       card.className = "match-card";
       var playersHtml = m.players.map(function (p) {
         var isWinner = p.name === m.winnerName;
+        var legsText = m.matchLength > 1 ? p.legsWon + " legs · " : "";
+        var t180 = p.count180 ? " · " + p.count180 + "×180" : "";
         return '<div class="mp-row' + (isWinner ? ' is-winner' : '') + '">' +
           '<span>' + escapeHtml(p.name) + '</span>' +
-          '<span>Avg ' + p.avg + ' · ' + p.turns + ' turns</span>' +
+          '<span>' + legsText + 'Avg ' + p.avg + t180 + '</span>' +
           '</div>';
       }).join("");
       card.innerHTML =
         '<div class="match-top">' +
-          '<span class="match-mode">' + m.startScore + ' · ' + (m.doubleOut ? 'Double out' : 'Straight out') + '</span>' +
+          '<span class="match-mode">' + m.startScore + ' · ' + (m.doubleOut ? 'Double out' : 'Straight out') +
+            (m.matchLength > 1 ? ' · Best of ' + m.matchLength : '') + '</span>' +
           '<span class="match-date">' + formatDate(m.date) + '</span>' +
         '</div>' +
         '<div class="match-winner">🏆 ' + escapeHtml(m.winnerName) + '</div>' +
@@ -677,7 +950,7 @@
     if (previousScreen === "game" && state) {
       showGameScreen();
     } else if (previousScreen === "winner" && state) {
-      showWinnerScreen();
+      showWinnerScreen(false);
     } else {
       showSetupScreen();
     }
@@ -735,16 +1008,17 @@
 
   function init() {
     var saved = loadState();
-    if (saved && saved.players && saved.players.length) {
+    if (saved && saved.players && saved.players.length && saved.legsToWin !== undefined) {
       state = saved;
-      if (state.winnerIndex !== null && state.winnerIndex !== undefined) {
+      if (state.matchWinnerIndex !== null && state.matchWinnerIndex !== undefined) {
         el.setupScreen.classList.add("hidden");
-        showWinnerScreen();
+        showWinnerScreen(false);
       } else {
         el.setupScreen.classList.add("hidden");
         showGameScreen();
       }
     } else {
+      if (saved) clearState();
       renderPlayerList();
     }
   }

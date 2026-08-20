@@ -458,6 +458,13 @@
     currentMultiplier = "single";
     updateMultiplierButtons();
     renderTurnEntry();
+
+    // A valid checkout ends the turn (and possibly the leg/match) right away —
+    // no need to wait for the player to tap Confirm turn or throw remaining darts.
+    if (state) {
+      var evalResult = evaluateDarts(currentPlayer().remaining, pendingDarts, state.doubleOut);
+      if (evalResult.wonLeg) confirmCurrentTurn();
+    }
   }
 
   el.undoDartBtn.addEventListener("click", function () {
@@ -465,13 +472,15 @@
     renderTurnEntry();
   });
 
-  el.confirmTurnBtn.addEventListener("click", function () {
+  function confirmCurrentTurn() {
     if (pendingDarts.length === 0) return;
     commitTurn(pendingDarts.slice());
     pendingDarts = [];
     currentMultiplier = "single";
     updateMultiplierButtons();
-  });
+  }
+
+  el.confirmTurnBtn.addEventListener("click", confirmCurrentTurn);
 
   // Evaluates a sequence of darts thrown against a starting remaining score.
   // Mirrors real darts bust rules: going below 0, landing on exactly 1 under

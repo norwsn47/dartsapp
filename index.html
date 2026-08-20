@@ -401,6 +401,15 @@
   var currentMultiplier = "single";
   var dartInputButtons = []; // number/25/bull/miss buttons, disabled once 3 darts are entered
 
+  // Stops a button from stealing focus from the typed-number input on tap,
+  // so the mobile on-screen keyboard stays open between darts instead of
+  // closing every time a non-input control (multiplier, Add, Confirm, etc.) is tapped.
+  function keepKeyboardOpen(btn) {
+    ["mousedown", "touchstart"].forEach(function (evt) {
+      btn.addEventListener(evt, function (e) { e.preventDefault(); });
+    });
+  }
+
   // Adds a numbered dart (1-20) using whatever multiplier is currently selected.
   function addNumberDart(n) {
     var mult = currentMultiplier;
@@ -414,6 +423,7 @@
   el.btn25.addEventListener("click", function () { addNumberDart(20); });
   el.btnBull.addEventListener("click", function () { addDart({ label: "Bull", value: 50, ring: "bull50" }); });
   el.btnMiss.addEventListener("click", function () { addDart({ label: "Miss", value: 0, ring: "miss" }); });
+  [el.btn25, el.btnBull, el.btnMiss, el.typeAddBtn, el.undoDartBtn, el.confirmTurnBtn].forEach(keepKeyboardOpen);
 
   // Typed number entry — lets you type any segment number (1-20) from a
   // keyboard instead of tapping the grid, using whichever multiplier is selected.
@@ -427,6 +437,7 @@
   });
 
   document.querySelectorAll(".mult-btn").forEach(function (btn) {
+    keepKeyboardOpen(btn);
     btn.addEventListener("click", function () {
       currentMultiplier = btn.getAttribute("data-mult");
       updateMultiplierButtons();

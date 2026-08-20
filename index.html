@@ -145,13 +145,12 @@
   }
   .type-row input:disabled, .type-row button:disabled { opacity: 0.35; }
 
-  .number-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 6px; }
-  .number-grid button, .special-row button {
+  .special-row button {
     padding: 10px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
     color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
   }
-  .number-grid button:active, .special-row button:active { background: var(--line); }
-  .number-grid button:disabled, .special-row button:disabled { opacity: 0.35; }
+  .special-row button:active { background: var(--line); }
+  .special-row button:disabled { opacity: 0.35; }
   .special-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 10px; }
 
   .dart-actions { display: flex; gap: 8px; }
@@ -286,8 +285,6 @@
         <button type="submit" id="typeAddBtn">Add</button>
       </form>
 
-      <div class="number-grid" id="numberGrid"></div>
-
       <div class="special-row">
         <button id="btn25" data-dart-input>20</button>
         <button id="btnBull" data-dart-input>Bull (50)</button>
@@ -369,7 +366,6 @@
     typeForm: document.getElementById("typeForm"),
     typeInput: document.getElementById("typeInput"),
     typeAddBtn: document.getElementById("typeAddBtn"),
-    numberGrid: document.getElementById("numberGrid"),
     btn25: document.getElementById("btn25"),
     btnBull: document.getElementById("btnBull"),
     btnMiss: document.getElementById("btnMiss"),
@@ -413,16 +409,6 @@
     addDart({ label: label, value: value, ring: mult });
   }
 
-  for (var gridN = 10; gridN >= 1; gridN--) {
-    (function (n) {
-      var btn = document.createElement("button");
-      btn.textContent = String(n);
-      btn.setAttribute("data-dart-input", "");
-      btn.addEventListener("click", function () { addNumberDart(n); });
-      el.numberGrid.appendChild(btn);
-      dartInputButtons.push(btn);
-    })(gridN);
-  }
   dartInputButtons.push(el.btn25, el.btnBull, el.btnMiss);
 
   el.btn25.addEventListener("click", function () { addNumberDart(20); });

@@ -192,13 +192,14 @@
 
   /* --- Overlays: confetti, 180 popup, leg toast --- */
   #confettiCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999; }
-  .popup-180 { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 10000; }
-  .popup-180-text {
+  .celebrate-popup { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 10000; }
+  .celebrate-popup-text {
     font-size: 64px; font-weight: 900; color: #fff; background: var(--accent);
     padding: 18px 36px; border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.3);
-    animation: pop180 1.5s ease forwards;
+    animation: popCelebrate 1.5s ease forwards;
+    text-align: center; white-space: nowrap;
   }
-  @keyframes pop180 {
+  @keyframes popCelebrate {
     0% { transform: scale(0.3); opacity: 0; }
     15% { transform: scale(1.15); opacity: 1; }
     25% { transform: scale(1); opacity: 1; }
@@ -330,7 +331,8 @@
 </div>
 
 <canvas id="confettiCanvas"></canvas>
-<div class="popup-180 hidden" id="popup180"><div class="popup-180-text">180!</div></div>
+<div class="celebrate-popup hidden" id="popup180"><div class="celebrate-popup-text">180!</div></div>
+<div class="celebrate-popup hidden" id="popupBull"><div class="celebrate-popup-text">🎯 BULLSEYE!</div></div>
 <div class="leg-toast hidden" id="legToast"></div>
 
 <script>
@@ -389,6 +391,7 @@
     backFromHistoryBtn: document.getElementById("backFromHistoryBtn"),
     confettiCanvas: document.getElementById("confettiCanvas"),
     popup180: document.getElementById("popup180"),
+    popupBull: document.getElementById("popupBull"),
     legToast: document.getElementById("legToast")
   };
 
@@ -676,20 +679,28 @@
     }
   }
 
-  // ---------- 180 popup + leg toast ----------
+  // ---------- Celebration popups (180, bullseye) + leg toast ----------
 
-  var popup180Timer = null;
-  function show180Popup() {
-    var textEl = el.popup180.querySelector(".popup-180-text");
-    el.popup180.classList.remove("hidden");
+  var celebrationTimers = {};
+  function showCelebrationPopup(popupEl, key) {
+    var textEl = popupEl.querySelector(".celebrate-popup-text");
+    popupEl.classList.remove("hidden");
     textEl.style.animation = "none";
     void textEl.offsetWidth; // force reflow to restart the animation
     textEl.style.animation = "";
     burstConfetti(1500, 90);
-    if (popup180Timer) window.clearTimeout(popup180Timer);
-    popup180Timer = window.setTimeout(function () {
-      el.popup180.classList.add("hidden");
+    if (celebrationTimers[key]) window.clearTimeout(celebrationTimers[key]);
+    celebrationTimers[key] = window.setTimeout(function () {
+      popupEl.classList.add("hidden");
     }, 1500);
+  }
+
+  function show180Popup() {
+    showCelebrationPopup(el.popup180, "180");
+  }
+
+  function showBullPopup() {
+    showCelebrationPopup(el.popupBull, "bull");
   }
 
   var legToastTimer = null;
@@ -849,6 +860,7 @@
     player.history.push(entry);
 
     var hit180 = !evalResult.busted && evalResult.appliedScore === 180;
+    var hitBull = !evalResult.busted && darts.some(function (d) { return d.ring === "bull50"; });
     var legWon = evalResult.wonLeg;
 
     if (legWon) {
@@ -860,6 +872,7 @@
         recordMatch();
         showWinnerScreen(true);
         if (hit180) show180Popup();
+        if (hitBull) showBullPopup();
         return;
       }
 
@@ -870,6 +883,7 @@
       showGameScreen();
       showLegToast(player.name + " wins leg " + legJustWonNumber + "! (" + legScoreParts + ")");
       if (hit180) show180Popup();
+      if (hitBull) showBullPopup();
       return;
     }
 
@@ -878,6 +892,7 @@
     saveState();
     renderGameScreen();
     if (hit180) show180Popup();
+    if (hitBull) showBullPopup();
   }
 
   function undoLastTurn() {

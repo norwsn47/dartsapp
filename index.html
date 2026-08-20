@@ -405,9 +405,11 @@
   // so the mobile on-screen keyboard stays open between darts instead of
   // closing every time a non-input control (multiplier, Add, Confirm, etc.) is tapped.
   function keepKeyboardOpen(btn) {
-    ["mousedown", "touchstart"].forEach(function (evt) {
-      btn.addEventListener(evt, function (e) { e.preventDefault(); });
-    });
+    // Only mousedown: preventing default there blocks the focus/blur that
+    // closes the keyboard without swallowing the click. Doing the same on
+    // touchstart blocks the browser's synthesized click entirely on mobile,
+    // which is why the buttons stopped responding to taps on phones.
+    btn.addEventListener("mousedown", function (e) { e.preventDefault(); });
   }
 
   // Adds a numbered dart (1-20) using whatever multiplier is currently selected.

@@ -288,7 +288,7 @@
       <div class="number-grid" id="numberGrid"></div>
 
       <div class="special-row">
-        <button id="btn25" data-dart-input>25</button>
+        <button id="btn25" data-dart-input>20</button>
         <button id="btnBull" data-dart-input>Bull (50)</button>
         <button id="btnMiss" data-dart-input>Miss (0)</button>
       </div>
@@ -422,7 +422,7 @@
   }
   dartInputButtons.push(el.btn25, el.btnBull, el.btnMiss);
 
-  el.btn25.addEventListener("click", function () { addDart({ label: "25", value: 25, ring: "bull25" }); });
+  el.btn25.addEventListener("click", function () { addNumberDart(20); });
   el.btnBull.addEventListener("click", function () { addDart({ label: "Bull", value: 50, ring: "bull50" }); });
   el.btnMiss.addEventListener("click", function () { addDart({ label: "Miss", value: 0, ring: "miss" }); });
 

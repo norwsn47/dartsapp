@@ -18,9 +18,9 @@ On a phone you can also "Add to Home Screen" for a more app-like feel.
 
 - 501 or 301 games, 2-8 players
 - Match length: single leg, best of 3, or best of 5 (leg starter alternates each leg)
-- Optional "double out" rule (bust on a score that would leave 0 or 1 remaining, unless double out is off)
+- Dart-by-dart scoring — pick a multiplier (Single/Double/Triple), then tap the number (or 25 / Bull / Miss) for each of up to 3 darts per turn, so the tracker knows exactly what was thrown
+- Optional "double out" rule, correctly enforced per-dart: reaching exactly 0 on a Single or Triple (instead of a Double or Bullseye) busts the turn, just like real double-out darts — the tracker isn't just checking the arithmetic, it checks which ring the finishing dart actually landed in
 - Checkout suggestions — shows a possible finishing route (e.g. "T20 T20 Bull") whenever a player's remaining score is a valid checkout (2-170)
-- Quick-score buttons for common throws (26, 45, 60, 100, 180, etc.) plus a full numeric keypad
 - Confetti + a "180!" pop-up whenever someone scores a maximum 180
 - Confetti + trophy screen when a player wins the match, with per-player legs/average/180 count
 - Per-player running average, legs won, and 180 count

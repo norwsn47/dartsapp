@@ -16,6 +16,7 @@
     --accent: #2f5d50;
     --accent-soft: rgba(47,93,80,0.08);
     --bust: #b3261e;
+    --bust-soft: rgba(179,38,30,0.08);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -90,6 +91,7 @@
     padding: 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
     color: var(--text); font-size: 14px; cursor: pointer;
   }
+  .secondary-btn:disabled { opacity: 0.4; }
 
   /* --- Game screen --- */
   .players-grid { display: flex; flex-direction: column; gap: 6px; }
@@ -108,32 +110,48 @@
   .turn-panel .turn-label { font-size: 12px; color: var(--text-dim); text-align: center; margin-bottom: 4px; }
   .turn-panel .turn-name { font-size: 16px; font-weight: 600; text-align: center; margin-bottom: 8px; }
   .checkout-hint { text-align: center; font-size: 12px; color: var(--accent); font-weight: 700; margin-bottom: 8px; letter-spacing: 0.3px; }
-  .display {
-    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
-    text-align: center; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 10px;
-    min-height: 44px; letter-spacing: 1px;
+
+  /* current turn entry */
+  .turn-entry {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    margin-bottom: 10px; min-height: 44px;
   }
-  .quick-scores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px; }
-  .quick-scores button {
-    padding: 8px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
-    color: var(--text); font-size: 12px; cursor: pointer;
+  .turn-entry.is-bust { background: var(--bust-soft); border-color: var(--bust); }
+  .dart-chips { display: flex; gap: 6px; flex-wrap: wrap; min-height: 26px; margin-bottom: 4px; }
+  .dart-chip {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+    padding: 3px 8px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
   }
-  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .keypad button {
-    padding: 14px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
-    color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer;
+  .turn-summary { text-align: center; font-size: 14px; font-weight: 600; color: var(--text-dim); }
+  .turn-summary.bust-text { color: var(--bust); }
+
+  .mult-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .mult-btn {
+    flex: 1; padding: 10px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer;
   }
-  .keypad button:active { background: var(--line); }
-  .keypad .key-clear { color: var(--bust); }
-  .keypad .key-enter { background: var(--accent); color: #fff; border-color: var(--accent); font-size: 15px; }
-  .keypad .key-enter:disabled { opacity: 0.35; }
+  .mult-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+  .number-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 6px; }
+  .number-grid button, .special-row button {
+    padding: 10px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .number-grid button:active, .special-row button:active { background: var(--line); }
+  .number-grid button:disabled, .special-row button:disabled { opacity: 0.35; }
+  .special-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 10px; }
+
+  .dart-actions { display: flex; gap: 8px; }
+  .dart-actions button { flex: 1; padding: 11px 0; font-size: 13px; }
+  .dart-actions .confirm-btn { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+  .dart-actions .confirm-btn:disabled { opacity: 0.35; }
 
   .game-actions { display: flex; gap: 8px; margin-top: 10px; }
   .game-actions button { flex: 1; padding: 10px; font-size: 13px; }
 
   .history-toggle { text-align: center; font-size: 12px; color: var(--text-dim); margin-top: 8px; cursor: pointer; }
   .history-list { max-height: 140px; overflow-y: auto; font-size: 13px; color: var(--text-dim); margin-top: 8px; display: flex; flex-direction: column-reverse; gap: 4px; }
-  .history-list .h-row { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding: 5px 2px 0; }
+  .history-list .h-row { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding: 5px 2px 0; gap: 8px; }
   .history-list .h-row .bust-tag { color: var(--bust); font-weight: 700; }
 
   /* --- Winner screen --- */
@@ -236,14 +254,31 @@
       <div class="turn-label">Current turn</div>
       <div class="turn-name" id="turnName">—</div>
       <div class="checkout-hint hidden" id="checkoutHint"></div>
-      <div class="display" id="scoreDisplay">0</div>
-      <div class="quick-scores" id="quickScores"></div>
-      <div class="keypad">
-        <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
-        <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
-        <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
-        <button class="key-clear" data-key="clear">C</button><button data-key="0">0</button><button class="key-enter" id="enterBtn" data-key="enter">Enter</button>
+
+      <div class="turn-entry" id="turnEntry">
+        <div class="dart-chips" id="dartChips"></div>
+        <div class="turn-summary" id="turnSummary">Enter darts below</div>
       </div>
+
+      <div class="mult-row" id="multRow">
+        <button class="mult-btn active" data-mult="single">Single</button>
+        <button class="mult-btn" data-mult="double">Double</button>
+        <button class="mult-btn" data-mult="triple">Triple</button>
+      </div>
+
+      <div class="number-grid" id="numberGrid"></div>
+
+      <div class="special-row">
+        <button id="btn25" data-dart-input>25</button>
+        <button id="btnBull" data-dart-input>Bull (50)</button>
+        <button id="btnMiss" data-dart-input>Miss (0)</button>
+      </div>
+
+      <div class="dart-actions">
+        <button class="secondary-btn" id="undoDartBtn">⌫ Remove dart</button>
+        <button class="secondary-btn confirm-btn" id="confirmTurnBtn">Confirm turn</button>
+      </div>
+
       <div class="game-actions">
         <button class="secondary-btn" id="undoBtn">↺ Undo last turn</button>
         <button class="secondary-btn" id="restartBtn">New game</button>
@@ -283,7 +318,7 @@
 (function () {
   "use strict";
 
-  var STORAGE_KEY = "darts_tracker_state_v2";
+  var STORAGE_KEY = "darts_tracker_state_v3";
   var MATCHES_KEY = "darts_tracker_matches_v1";
 
   var state = null; // active game state
@@ -305,9 +340,16 @@
     playersGrid: document.getElementById("playersGrid"),
     turnName: document.getElementById("turnName"),
     checkoutHint: document.getElementById("checkoutHint"),
-    scoreDisplay: document.getElementById("scoreDisplay"),
-    quickScores: document.getElementById("quickScores"),
-    enterBtn: document.getElementById("enterBtn"),
+    turnEntry: document.getElementById("turnEntry"),
+    dartChips: document.getElementById("dartChips"),
+    turnSummary: document.getElementById("turnSummary"),
+    multRow: document.getElementById("multRow"),
+    numberGrid: document.getElementById("numberGrid"),
+    btn25: document.getElementById("btn25"),
+    btnBull: document.getElementById("btnBull"),
+    btnMiss: document.getElementById("btnMiss"),
+    undoDartBtn: document.getElementById("undoDartBtn"),
+    confirmTurnBtn: document.getElementById("confirmTurnBtn"),
     undoBtn: document.getElementById("undoBtn"),
     restartBtn: document.getElementById("restartBtn"),
     historyToggle: document.getElementById("historyToggle"),
@@ -327,9 +369,139 @@
     legToast: document.getElementById("legToast")
   };
 
-  var QUICK_SCORES = [26, 41, 45, 60, 81, 85, 96, 100, 121, 140, 160, 180];
-  var currentInput = "";
   var historyVisible = false;
+
+  // ---------- Dart entry state ----------
+  // A turn is built up as an array of up to 3 darts, each {label, value, ring}.
+  // ring is one of: 'single' | 'double' | 'triple' | 'bull25' | 'bull50' | 'miss'.
+
+  var pendingDarts = [];
+  var currentMultiplier = "single";
+  var dartInputButtons = []; // number/25/bull/miss buttons, disabled once 3 darts are entered
+
+  for (var gridN = 20; gridN >= 1; gridN--) {
+    (function (n) {
+      var btn = document.createElement("button");
+      btn.textContent = String(n);
+      btn.setAttribute("data-dart-input", "");
+      btn.addEventListener("click", function () {
+        var mult = currentMultiplier;
+        var label = mult === "single" ? String(n) : (mult === "double" ? "D" : "T") + n;
+        var value = n * (mult === "single" ? 1 : mult === "double" ? 2 : 3);
+        addDart({ label: label, value: value, ring: mult });
+      });
+      el.numberGrid.appendChild(btn);
+      dartInputButtons.push(btn);
+    })(gridN);
+  }
+  dartInputButtons.push(el.btn25, el.btnBull, el.btnMiss);
+
+  el.btn25.addEventListener("click", function () { addDart({ label: "25", value: 25, ring: "bull25" }); });
+  el.btnBull.addEventListener("click", function () { addDart({ label: "Bull", value: 50, ring: "bull50" }); });
+  el.btnMiss.addEventListener("click", function () { addDart({ label: "Miss", value: 0, ring: "miss" }); });
+
+  document.querySelectorAll(".mult-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      currentMultiplier = btn.getAttribute("data-mult");
+      updateMultiplierButtons();
+    });
+  });
+
+  function updateMultiplierButtons() {
+    document.querySelectorAll(".mult-btn").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-mult") === currentMultiplier);
+    });
+  }
+
+  function addDart(dart) {
+    if (pendingDarts.length >= 3) return;
+    pendingDarts.push(dart);
+    currentMultiplier = "single";
+    updateMultiplierButtons();
+    renderTurnEntry();
+  }
+
+  el.undoDartBtn.addEventListener("click", function () {
+    pendingDarts.pop();
+    renderTurnEntry();
+  });
+
+  el.confirmTurnBtn.addEventListener("click", function () {
+    if (pendingDarts.length === 0) return;
+    commitTurn(pendingDarts.slice());
+    pendingDarts = [];
+    currentMultiplier = "single";
+    updateMultiplierButtons();
+  });
+
+  // Evaluates a sequence of darts thrown against a starting remaining score.
+  // Mirrors real darts bust rules: going below 0, landing on exactly 1 under
+  // double-out, or reaching exactly 0 on a dart that isn't a double/bullseye
+  // (under double-out) all bust the *whole turn* — score reverts to what it
+  // was before the turn, matching how real double-out darts is scored.
+  function evaluateDarts(startRemaining, darts, doubleOut) {
+    var running = startRemaining;
+    var busted = false;
+    var checkoutIndex = -1;
+    for (var i = 0; i < darts.length; i++) {
+      running -= darts[i].value;
+      if (running < 0) { busted = true; break; }
+      if (running === 0) {
+        if (doubleOut && darts[i].ring !== "double" && darts[i].ring !== "bull50") {
+          busted = true;
+        } else {
+          checkoutIndex = i;
+        }
+        break;
+      }
+      if (doubleOut && running === 1) { busted = true; break; }
+    }
+    var finalRemaining = busted ? startRemaining : (checkoutIndex !== -1 ? 0 : running);
+    var appliedScore = busted ? 0 : (startRemaining - finalRemaining);
+    return {
+      busted: busted,
+      wonLeg: !busted && checkoutIndex !== -1,
+      finalRemaining: finalRemaining,
+      appliedScore: appliedScore
+    };
+  }
+
+  function renderTurnEntry() {
+    el.dartChips.innerHTML = "";
+    pendingDarts.forEach(function (d) {
+      var chip = document.createElement("span");
+      chip.className = "dart-chip";
+      chip.textContent = d.label;
+      el.dartChips.appendChild(chip);
+    });
+
+    var full = pendingDarts.length >= 3;
+    dartInputButtons.forEach(function (b) { b.disabled = full; });
+    el.undoDartBtn.disabled = pendingDarts.length === 0;
+    el.confirmTurnBtn.disabled = pendingDarts.length === 0;
+
+    if (!state) return;
+    var evalResult = evaluateDarts(currentPlayer().remaining, pendingDarts, state.doubleOut);
+    var total = pendingDarts.reduce(function (s, d) { return s + d.value; }, 0);
+
+    if (pendingDarts.length === 0) {
+      el.turnSummary.textContent = "Enter darts below";
+      el.turnSummary.classList.remove("bust-text");
+      el.turnEntry.classList.remove("is-bust");
+    } else if (evalResult.busted) {
+      el.turnSummary.textContent = "BUST — score won't count";
+      el.turnSummary.classList.add("bust-text");
+      el.turnEntry.classList.add("is-bust");
+    } else if (evalResult.wonLeg) {
+      el.turnSummary.textContent = total + " — checkout!";
+      el.turnSummary.classList.remove("bust-text");
+      el.turnEntry.classList.remove("is-bust");
+    } else {
+      el.turnSummary.textContent = total + " scored · " + evalResult.finalRemaining + " left";
+      el.turnSummary.classList.remove("bust-text");
+      el.turnEntry.classList.remove("is-bust");
+    }
+  }
 
   // ---------- Checkout suggestion engine ----------
   // Builds every dartboard segment, then does a small brute-force search
@@ -576,7 +748,6 @@
         };
       })
     };
-    currentInput = "";
     historyVisible = false;
     el.historyList.classList.add("hidden");
     el.historyToggle.textContent = "Show turn history ▾";
@@ -599,31 +770,31 @@
     });
   }
 
-  function commitScore(rawScore) {
+  function commitTurn(darts) {
     var player = currentPlayer();
-    var remainingAfter = player.remaining - rawScore;
-    var isBust = false;
+    var evalResult = evaluateDarts(player.remaining, darts, state.doubleOut);
 
-    if (remainingAfter < 0) isBust = true;
-    if (state.doubleOut && remainingAfter === 1) isBust = true;
+    var entry = {
+      darts: darts,
+      busted: evalResult.busted,
+      appliedScore: evalResult.appliedScore,
+      remainingAfter: evalResult.finalRemaining
+    };
 
-    var entry = { score: rawScore, bust: isBust, remainingAfter: isBust ? player.remaining : remainingAfter };
-
-    if (!isBust) {
-      player.remaining = remainingAfter;
-      player.totalScored += rawScore;
-      if (rawScore === 180) player.count180 += 1;
+    if (!evalResult.busted) {
+      player.remaining = evalResult.finalRemaining;
+      player.totalScored += evalResult.appliedScore;
+      if (evalResult.appliedScore === 180) player.count180 += 1;
     }
     player.turnsThisLeg += 1;
     player.totalTurns += 1;
     player.history.push(entry);
 
-    var hit180 = !isBust && rawScore === 180;
-    var legWon = !isBust && player.remaining === 0;
+    var hit180 = !evalResult.busted && evalResult.appliedScore === 180;
+    var legWon = evalResult.wonLeg;
 
     if (legWon) {
       player.legsWon += 1;
-      currentInput = "";
 
       if (player.legsWon >= state.legsToWin) {
         state.matchWinnerIndex = state.players.indexOf(player);
@@ -646,7 +817,6 @@
 
     // advance to next player
     state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length;
-    currentInput = "";
     saveState();
     renderGameScreen();
     if (hit180) show180Popup();
@@ -660,13 +830,12 @@
     var entry = player.history.pop();
     player.turnsThisLeg -= 1;
     player.totalTurns -= 1;
-    if (!entry.bust) {
-      player.totalScored -= entry.score;
-      if (entry.score === 180 && player.count180 > 0) player.count180 -= 1;
+    if (!entry.busted) {
+      player.totalScored -= entry.appliedScore;
+      if (entry.appliedScore === 180 && player.count180 > 0) player.count180 -= 1;
     }
     recomputeRemaining(player);
     state.currentPlayerIndex = prevIndex;
-    currentInput = "";
     saveState();
     showGameScreen();
   }
@@ -675,7 +844,7 @@
     var remaining = state.startScore;
     for (var i = 0; i < player.history.length; i++) {
       var h = player.history[i];
-      if (!h.bust) remaining -= h.score;
+      if (!h.busted) remaining -= h.appliedScore;
     }
     player.remaining = remaining;
   }
@@ -698,6 +867,10 @@
   }
 
   function renderGameScreen() {
+    pendingDarts = [];
+    currentMultiplier = "single";
+    updateMultiplierButtons();
+
     el.playersGrid.innerHTML = "";
     state.players.forEach(function (p, i) {
       var card = document.createElement("div");
@@ -714,7 +887,6 @@
     });
 
     el.turnName.textContent = currentPlayer().name + "'s turn";
-    el.scoreDisplay.textContent = currentInput === "" ? "0" : currentInput;
 
     var suggestion = suggestCheckout(currentPlayer().remaining);
     if (suggestion) {
@@ -724,23 +896,8 @@
       el.checkoutHint.classList.add("hidden");
     }
 
-    renderQuickScores();
+    renderTurnEntry();
     renderHistory();
-    updateEnterState();
-  }
-
-  function renderQuickScores() {
-    el.quickScores.innerHTML = "";
-    QUICK_SCORES.forEach(function (val) {
-      var btn = document.createElement("button");
-      btn.textContent = val;
-      btn.addEventListener("click", function () {
-        currentInput = String(val);
-        el.scoreDisplay.textContent = currentInput;
-        updateEnterState();
-      });
-      el.quickScores.appendChild(btn);
-    });
   }
 
   function renderHistory() {
@@ -750,9 +907,10 @@
       p.history.forEach(function (h, idx) {
         var row = document.createElement("div");
         row.className = "h-row";
+        var dartsLabel = h.darts.map(function (d) { return d.label; }).join(" ");
         row.innerHTML =
           '<span>' + escapeHtml(p.name) + ' — turn ' + (idx + 1) + '</span>' +
-          '<span>' + (h.bust ? '<span class="bust-tag">BUST</span> (' + h.score + ')' : h.score) + '</span>';
+          '<span>' + (h.busted ? '<span class="bust-tag">BUST</span> (' + escapeHtml(dartsLabel) + ')' : escapeHtml(dartsLabel) + ' = ' + h.appliedScore) + '</span>';
         el.historyList.appendChild(row);
       });
     });
@@ -761,40 +919,11 @@
     }
   }
 
-  function updateEnterState() {
-    var val = parseInt(currentInput, 10);
-    var valid = currentInput !== "" && !isNaN(val) && val >= 0 && val <= 180;
-    el.enterBtn.disabled = !valid;
-  }
-
   function escapeHtml(str) {
     var d = document.createElement("div");
     d.textContent = str;
     return d.innerHTML;
   }
-
-  // ---------- Keypad ----------
-
-  document.querySelectorAll(".keypad button[data-key]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var key = btn.getAttribute("data-key");
-      if (key === "clear") {
-        currentInput = "";
-      } else if (key === "enter") {
-        var val = parseInt(currentInput, 10);
-        if (isNaN(val) || val < 0 || val > 180) return;
-        commitScore(val);
-        return;
-      } else {
-        if (currentInput.length >= 3) return;
-        var next = currentInput + key;
-        if (parseInt(next, 10) > 180) return;
-        currentInput = next;
-      }
-      el.scoreDisplay.textContent = currentInput === "" ? "0" : currentInput;
-      updateEnterState();
-    });
-  });
 
   el.undoBtn.addEventListener("click", function () {
     if (window.confirm("Undo the last completed turn?")) undoLastTurn();

@@ -117,6 +117,7 @@
     margin-bottom: 10px; min-height: 44px;
   }
   .turn-entry.is-bust { background: var(--bust-soft); border-color: var(--bust); }
+  .dart-count { text-align: center; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; margin-bottom: 6px; }
   .dart-chips { display: flex; gap: 6px; flex-wrap: wrap; min-height: 26px; margin-bottom: 4px; }
   .dart-chip {
     background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
@@ -256,6 +257,7 @@
       <div class="checkout-hint hidden" id="checkoutHint"></div>
 
       <div class="turn-entry" id="turnEntry">
+        <div class="dart-count" id="dartCount">Dart 1 of 3</div>
         <div class="dart-chips" id="dartChips"></div>
         <div class="turn-summary" id="turnSummary">Enter darts below</div>
       </div>
@@ -341,6 +343,7 @@
     turnName: document.getElementById("turnName"),
     checkoutHint: document.getElementById("checkoutHint"),
     turnEntry: document.getElementById("turnEntry"),
+    dartCount: document.getElementById("dartCount"),
     dartChips: document.getElementById("dartChips"),
     turnSummary: document.getElementById("turnSummary"),
     multRow: document.getElementById("multRow"),
@@ -483,6 +486,19 @@
     if (!state) return;
     var evalResult = evaluateDarts(currentPlayer().remaining, pendingDarts, state.doubleOut);
     var total = pendingDarts.reduce(function (s, d) { return s + d.value; }, 0);
+    var n = pendingDarts.length;
+
+    if (n === 0) {
+      el.dartCount.textContent = "Dart 1 of 3";
+    } else if (evalResult.busted) {
+      el.dartCount.textContent = "Go over — bust";
+    } else if (evalResult.wonLeg) {
+      el.dartCount.textContent = "Checkout — go complete";
+    } else if (n >= 3) {
+      el.dartCount.textContent = "All 3 darts thrown";
+    } else {
+      el.dartCount.textContent = "Dart " + (n + 1) + " of 3 — or tap Confirm turn to end this go early";
+    }
 
     if (pendingDarts.length === 0) {
       el.turnSummary.textContent = "Enter darts below";

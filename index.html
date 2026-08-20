@@ -133,6 +133,18 @@
   }
   .mult-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 
+  .type-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .type-row input {
+    flex: 1; min-width: 0; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums;
+  }
+  .type-row input:focus { outline: none; border-color: var(--accent); }
+  .type-row button {
+    padding: 10px 18px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent);
+    color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .type-row input:disabled, .type-row button:disabled { opacity: 0.35; }
+
   .number-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 6px; }
   .number-grid button, .special-row button {
     padding: 10px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
@@ -268,6 +280,11 @@
         <button class="mult-btn" data-mult="triple">Triple</button>
       </div>
 
+      <form class="type-row" id="typeForm" autocomplete="off">
+        <input type="text" inputmode="numeric" pattern="[0-9]*" id="typeInput" placeholder="Type a number (1-20)" maxlength="2">
+        <button type="submit" id="typeAddBtn">Add</button>
+      </form>
+
       <div class="number-grid" id="numberGrid"></div>
 
       <div class="special-row">
@@ -347,6 +364,9 @@
     dartChips: document.getElementById("dartChips"),
     turnSummary: document.getElementById("turnSummary"),
     multRow: document.getElementById("multRow"),
+    typeForm: document.getElementById("typeForm"),
+    typeInput: document.getElementById("typeInput"),
+    typeAddBtn: document.getElementById("typeAddBtn"),
     numberGrid: document.getElementById("numberGrid"),
     btn25: document.getElementById("btn25"),
     btnBull: document.getElementById("btnBull"),
@@ -382,17 +402,20 @@
   var currentMultiplier = "single";
   var dartInputButtons = []; // number/25/bull/miss buttons, disabled once 3 darts are entered
 
-  for (var gridN = 20; gridN >= 1; gridN--) {
+  // Adds a numbered dart (1-20) using whatever multiplier is currently selected.
+  function addNumberDart(n) {
+    var mult = currentMultiplier;
+    var label = mult === "single" ? String(n) : (mult === "double" ? "D" : "T") + n;
+    var value = n * (mult === "single" ? 1 : mult === "double" ? 2 : 3);
+    addDart({ label: label, value: value, ring: mult });
+  }
+
+  for (var gridN = 10; gridN >= 1; gridN--) {
     (function (n) {
       var btn = document.createElement("button");
       btn.textContent = String(n);
       btn.setAttribute("data-dart-input", "");
-      btn.addEventListener("click", function () {
-        var mult = currentMultiplier;
-        var label = mult === "single" ? String(n) : (mult === "double" ? "D" : "T") + n;
-        var value = n * (mult === "single" ? 1 : mult === "double" ? 2 : 3);
-        addDart({ label: label, value: value, ring: mult });
-      });
+      btn.addEventListener("click", function () { addNumberDart(n); });
       el.numberGrid.appendChild(btn);
       dartInputButtons.push(btn);
     })(gridN);
@@ -402,6 +425,17 @@
   el.btn25.addEventListener("click", function () { addDart({ label: "25", value: 25, ring: "bull25" }); });
   el.btnBull.addEventListener("click", function () { addDart({ label: "Bull", value: 50, ring: "bull50" }); });
   el.btnMiss.addEventListener("click", function () { addDart({ label: "Miss", value: 0, ring: "miss" }); });
+
+  // Typed number entry — lets you type any segment number (1-20) from a
+  // keyboard instead of tapping the grid, using whichever multiplier is selected.
+  el.typeForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var n = parseInt(el.typeInput.value, 10);
+    el.typeInput.value = "";
+    if (isNaN(n) || n < 1 || n > 20) return;
+    addNumberDart(n);
+    el.typeInput.focus();
+  });
 
   document.querySelectorAll(".mult-btn").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -480,6 +514,8 @@
 
     var full = pendingDarts.length >= 3;
     dartInputButtons.forEach(function (b) { b.disabled = full; });
+    el.typeInput.disabled = full;
+    el.typeAddBtn.disabled = full;
     el.undoDartBtn.disabled = pendingDarts.length === 0;
     el.confirmTurnBtn.disabled = pendingDarts.length === 0;
 
@@ -886,6 +922,7 @@
     pendingDarts = [];
     currentMultiplier = "single";
     updateMultiplierButtons();
+    el.typeInput.value = "";
 
     el.playersGrid.innerHTML = "";
     state.players.forEach(function (p, i) {

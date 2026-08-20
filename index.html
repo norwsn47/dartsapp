@@ -796,7 +796,9 @@
           history: [],
           totalScored: 0,
           totalTurns: 0,
-          count180: 0
+          count180: 0,
+          doubleCount: 0,
+          tripleCount: 0
         };
       })
     };
@@ -838,6 +840,10 @@
       player.totalScored += evalResult.appliedScore;
       if (evalResult.appliedScore === 180) player.count180 += 1;
     }
+    darts.forEach(function (d) {
+      if (d.ring === "double") player.doubleCount += 1;
+      if (d.ring === "triple") player.tripleCount += 1;
+    });
     player.turnsThisLeg += 1;
     player.totalTurns += 1;
     player.history.push(entry);
@@ -886,6 +892,10 @@
       player.totalScored -= entry.appliedScore;
       if (entry.appliedScore === 180 && player.count180 > 0) player.count180 -= 1;
     }
+    entry.darts.forEach(function (d) {
+      if (d.ring === "double" && player.doubleCount > 0) player.doubleCount -= 1;
+      if (d.ring === "triple" && player.tripleCount > 0) player.tripleCount -= 1;
+    });
     recomputeRemaining(player);
     state.currentPlayerIndex = prevIndex;
     saveState();
@@ -1018,7 +1028,7 @@
       var t180 = p.count180 ? " · " + p.count180 + "×180" : "";
       row.innerHTML =
         '<span class="label">' + escapeHtml(p.name) + tag + '</span>' +
-        '<span>' + legsText + 'Avg ' + threeDartAvg(p) + t180 + '</span>';
+        '<span>' + legsText + 'Avg ' + threeDartAvg(p) + t180 + ' · ' + p.doubleCount + '×D · ' + p.tripleCount + '×T</span>';
       el.finalStats.appendChild(row);
     });
 
@@ -1058,7 +1068,10 @@
       matchLength: state.matchLength,
       winnerName: winner.name,
       players: state.players.map(function (p) {
-        return { name: p.name, legsWon: p.legsWon, turns: p.totalTurns, avg: threeDartAvg(p), count180: p.count180 };
+        return {
+          name: p.name, legsWon: p.legsWon, turns: p.totalTurns, avg: threeDartAvg(p),
+          count180: p.count180, doubleCount: p.doubleCount, tripleCount: p.tripleCount
+        };
       })
     };
     var matches = loadMatches();
@@ -1105,9 +1118,10 @@
         var isWinner = p.name === m.winnerName;
         var legsText = m.matchLength > 1 ? p.legsWon + " legs · " : "";
         var t180 = p.count180 ? " · " + p.count180 + "×180" : "";
+        var dtText = (p.doubleCount !== undefined) ? ' · ' + p.doubleCount + '×D · ' + p.tripleCount + '×T' : '';
         return '<div class="mp-row' + (isWinner ? ' is-winner' : '') + '">' +
           '<span>' + escapeHtml(p.name) + '</span>' +
-          '<span>' + legsText + 'Avg ' + p.avg + t180 + '</span>' +
+          '<span>' + legsText + 'Avg ' + p.avg + t180 + dtText + '</span>' +
           '</div>';
       }).join("");
       card.innerHTML =
